@@ -29,6 +29,55 @@ themeToggle.addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")
 );
 
+/* ------------------------------------------------------------------ export */
+
+function escapeMarkdown(text) {
+  return text
+    .replace(/\\/g, "\\\\")
+    .replace(/`/g, "\\`")
+    .replace(/\*/g, "\\*")
+    .replace(/_/g, "\\_")
+    .replace(/\[/g, "\\[")
+    .replace(/\]/g, "\\]")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)")
+    .replace(/#/g, "\\#")
+    .replace(/\|/g, "\\|");
+}
+
+function exportMarkdown() {
+  if (!history.length) return;
+  const lines = ["# Mell Conversation Export", "", `Exported: ${new Date().toISOString()}`, ""];
+  for (const msg of history) {
+    const role = msg.role === "user" ? "**You**" : "**Mell**";
+    lines.push(`${role}: ${escapeMarkdown(msg.content)}`);
+    lines.push("");
+  }
+  download(lines.join("\n"), "mell-conversation.md", "text/markdown");
+}
+
+function exportJSON() {
+  if (!history.length) return;
+  const payload = {
+    exported_at: new Date().toISOString(),
+    model: $("model-badge")?.textContent || "unknown",
+    messages: history.map((m) => ({ role: m.role, content: m.content })),
+  };
+  download(JSON.stringify(payload, null, 2), "mell-conversation.json", "application/json");
+}
+
+function download(content, filename, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 /* ------------------------------------------------------------------ helpers */
 
 function setStatus(state) {
@@ -379,6 +428,9 @@ $("clear-chat").addEventListener("click", () => {
   history.length = 0;
   location.reload();
 });
+
+$("export-md").addEventListener("click", exportMarkdown);
+$("export-json").addEventListener("click", exportJSON);
 
 document.querySelectorAll(".suggestions button").forEach((button) =>
   button.addEventListener("click", () => send(button.dataset.prompt))
