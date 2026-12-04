@@ -1,0 +1,9 @@
+# Local secrets - never commit
+config.json
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.DS_Store

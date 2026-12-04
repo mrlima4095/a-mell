@@ -1,0 +1,16 @@
+{
+  "provider": "openai",
+  "base_url": "https://api.openai.com/v1",
+  "api_key": "sk-replace-me",
+  "model": "gpt-4o-mini",
+  "mcp_url": "https://mcp.exa.ai/mcp",
+  "max_steps": 6,
+  "max_tokens": 3000,
+  "tool_choice": "auto",
+  "llm_timeout": 180,
+  "stream": true,
+  "device_tools": true,
+  "allowed_roots": ["~"],
+  "host": "0.0.0.0",
+  "port": 8080
+}
