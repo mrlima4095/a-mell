@@ -204,14 +204,16 @@ button.primary:disabled { opacity: .55; cursor: progress; }
 
 /* ---------------------------------------------------------------- traces */
 
+.answer-body { white-space: normal; }
+
 .trace {
-  align-self: flex-start;
-  width: min(820px, 94%);
   display: flex;
   flex-direction: column;
   gap: 7px;
+  margin-top: 10px;
   font-size: 12.5px;
 }
+.trace:empty { display: none; }
 
 .tool {
   border: 1px solid var(--border-soft);

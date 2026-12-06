@@ -6,6 +6,7 @@ as Server-Sent Events:
     {"type": "token",    "text": "..."}          partial assistant text
     {"type": "tool",     "tool": "...", ...}     a tool is about to run
     {"type": "tool_end", "tool": "...", "ok": true, "ms": 12, "result": "..."}
+    {"type": "usage",    "prompt_tokens": 1, "completion_tokens": 2, "total_tokens": 3}
     {"type": "done",     "reply": "...", "trace": [...]}
     {"type": "error",    "error": "..."}
 """
@@ -28,7 +29,8 @@ class ModelError(RuntimeError):
 
 # ----------------------------------------------------------------- transport
 
-def _request(config: dict, messages: list[dict], tools: list[dict], stream: bool):
+def _request(config: dict, messages: list[dict], tools: list[dict], stream: bool,
+             include_usage: bool = False):
     headers = {"Content-Type": "application/json", "User-Agent": "mell/2.0"}
     if config.get("api_key"):
         headers["Authorization"] = "Bearer " + config["api_key"]
@@ -39,6 +41,8 @@ def _request(config: dict, messages: list[dict], tools: list[dict], stream: bool
         "max_tokens": int(config.get("max_tokens", 3000)),
         "stream": bool(stream),
     }
+    if stream and include_usage:
+        payload["stream_options"] = {"include_usage": True}
     if tools:
         payload["tools"] = tools
         payload["tool_choice"] = config.get("tool_choice", "auto")
@@ -75,10 +79,18 @@ def _merge_tool_call(acc: dict, delta: dict) -> None:
 
 
 def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> Iterator[dict]:
-    """Yield {'token': ...} fragments, then a final {'message': ...} event."""
-    response = _request(config, messages, tools, stream=True)
+    """Yield {'token': ...} fragments, then a final {'message': ..., 'usage': ...}."""
+    try:
+        response = _request(config, messages, tools, stream=True, include_usage=True)
+    except ModelError as exc:
+        # Some routers reject stream_options; retry once without it.
+        if "stream_options" not in str(exc).lower():
+            raise
+        response = _request(config, messages, tools, stream=True, include_usage=False)
+
     content_parts: list[str] = []
     tool_calls: dict[int, dict] = {}
+    usage = None
     saw_sse = False
 
     try:
@@ -92,7 +104,7 @@ def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> 
                     message = _parse_plain(line)
                     if message.get("content"):
                         yield {"token": message["content"]}
-                    yield {"message": message}
+                    yield {"message": message, "usage": None}
                     return
                 continue
 
@@ -106,6 +118,8 @@ def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> 
                 continue
             if "error" in chunk:
                 raise ModelError("model error: %s" % json.dumps(chunk["error"])[:300])
+            if chunk.get("usage"):
+                usage = chunk["usage"]
 
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
@@ -120,7 +134,7 @@ def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> 
     message: dict = {"role": "assistant", "content": "".join(content_parts) or None}
     if tool_calls:
         message["tool_calls"] = [tool_calls[index] for index in sorted(tool_calls)]
-    yield {"message": message}
+    yield {"message": message, "usage": usage}
 
 
 def plain_completion(config: dict, messages: list[dict], tools: list[dict]) -> dict:
@@ -212,6 +226,7 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
     messages = [{"role": "system", "content": config["system_prompt"]}] + history
     use_stream = bool(config.get("stream", True))
     reply_parts: list[str] = []
+    last_usage = None
 
     for step in range(1, int(config.get("max_steps", 6)) + 1):
         reply_parts.clear()
@@ -224,6 +239,8 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
                         yield {"type": "token", "text": event["token"]}
                     else:
                         message = event["message"]
+                        if event.get("usage"):
+                            last_usage = event["usage"]
             else:
                 message = plain_completion(config, messages, tools)
                 text = message.get("content") or ""
@@ -253,6 +270,13 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
             if not reply:
                 yield {"type": "error", "error": "model returned an empty reply"}
                 return
+            if last_usage:
+                yield {
+                    "type": "usage",
+                    "prompt_tokens": int(last_usage.get("prompt_tokens") or 0),
+                    "completion_tokens": int(last_usage.get("completion_tokens") or 0),
+                    "total_tokens": int(last_usage.get("total_tokens") or 0),
+                }
             yield {"type": "done", "reply": reply, "trace": trace}
             return
 

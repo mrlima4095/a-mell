@@ -94,15 +94,21 @@ def chat():
     if not history:
         return jsonify({"error": "no messages provided"}), 400
 
-    reply, trace, error = "", [], None
+    reply, trace, error, usage = "", [], None, None
     for event in agent.run(settings.load(), history):
         if event["type"] == "done":
             reply, trace = event["reply"], event["trace"]
+        elif event["type"] == "usage":
+            usage = {
+                "prompt_tokens": event["prompt_tokens"],
+                "completion_tokens": event["completion_tokens"],
+                "total_tokens": event["total_tokens"],
+            }
         elif event["type"] == "error":
             error = event["error"]
     if error and not reply:
         return jsonify({"error": error, "trace": trace}), 502
-    return jsonify({"reply": reply, "trace": trace})
+    return jsonify({"reply": reply, "trace": trace, "usage": usage})
 
 
 @app.post("/api/stream")

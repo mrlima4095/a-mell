@@ -19,6 +19,7 @@ let streamingEnabled = true;
 let contextWindow = 128000;
 let maxTokens = 3000;
 let settingsReady = false;
+let measuredUsage = null;  // {prompt_tokens, completion_tokens, total_tokens} from the provider
 
 /* ------------------------------------------------------------------ theme */
 
@@ -37,7 +38,8 @@ themeToggle.addEventListener("click", () =>
 const CTX_RING_LENGTH = 97.39;
 
 function estimateTokens(text) {
-  // Cheap heuristic: ~4 chars per token. Good enough for a UI gauge.
+  // Cheap heuristic: ~4 chars per token. Only used before the provider reports
+  // real usage; once a response arrives we switch to measured numbers.
   return Math.ceil((text || "").length / 4);
 }
 
@@ -48,8 +50,15 @@ function conversationTokens() {
   return total + 250;
 }
 
+function usedTokens() {
+  // Prefer the provider-reported prompt size of the last request: it already
+  // includes system prompt, tool schemas and full history.
+  if (measuredUsage && measuredUsage.prompt_tokens > 0) return measuredUsage.prompt_tokens;
+  return conversationTokens();
+}
+
 function refreshContext() {
-  const used = conversationTokens();
+  const used = usedTokens();
   const windowSize = contextWindow > 0 ? contextWindow : 128000;
   const pct = Math.min(100, (used / windowSize) * 100);
 
@@ -73,8 +82,9 @@ function refreshContext() {
 
   const hint = $("ctx-hint");
   if (!settingsReady) hint.textContent = "loading settings…";
-  else if (history.length === 0) hint.textContent = "Start a conversation to see usage grow.";
+  else if (history.length === 0 && !measuredUsage) hint.textContent = "Start a conversation to see usage grow.";
   else if (pct >= 90) hint.textContent = "Close to the limit — consider starting a new chat.";
+  else if (measuredUsage) hint.textContent = "Measured from the provider (prompt_tokens of the last request).";
   else hint.textContent = "Estimated from message length (~4 chars per token).";
 }
 
@@ -132,6 +142,7 @@ function exportJSON() {
   const payload = {
     exported_at: new Date().toISOString(),
     model: $("model-badge")?.textContent || "unknown",
+    usage: measuredUsage || null,
     messages: history.map((m) => ({ role: m.role, content: m.content })),
   };
   download(JSON.stringify(payload, null, 2), "mell-conversation.json", "application/json");
@@ -294,15 +305,9 @@ function autoGrow() {
 
 /* ------------------------------------------------------------------- tools */
 
-function toolCard(name, args) {
-  hideWelcome();
-  let container = document.querySelector(".trace.current");
-  if (!container) {
-    container = document.createElement("div");
-    container.className = "trace current";
-    log.appendChild(container);
-  }
-
+/* Build a tool card inside a given trace container (which lives inside the
+   assistant bubble, so the trace shows right below the answer). */
+function toolCard(container, name, args) {
   const details = document.createElement("details");
   details.className = "tool running";
 
@@ -337,11 +342,6 @@ function toolCard(name, args) {
   };
 }
 
-function closeTrace() {
-  const current = document.querySelector(".trace.current");
-  if (current) current.classList.remove("current");
-}
-
 /* ------------------------------------------------------------------ stream */
 
 async function send(text) {
@@ -358,15 +358,23 @@ async function send(text) {
   sendButton.disabled = true;
   stopButton.hidden = false;
   setStatus("busy");
-  closeTrace();
 
+  // One assistant bubble: text on top, tool trace underneath.
   const answer = bubble("", "assistant streaming");
+  const body = document.createElement("div");
+  body.className = "answer-body";
+  answer.textContent = "";
+  answer.appendChild(body);
+  const traceBox = document.createElement("div");
+  traceBox.className = "trace";
+  answer.appendChild(traceBox);
+
   let reply = "";
   let failed = false;
   let paintTimer = null;
   const paint = () => {
     paintTimer = null;
-    renderText(answer, reply);
+    renderText(body, reply);
     scrollDown();
   };
   const schedulePaint = () => {
@@ -391,12 +399,15 @@ async function send(text) {
       const data = await response.json();
       answer.classList.remove("streaming");
       reply = data.reply || "";
-      renderText(answer, reply);
+      renderText(body, reply);
       (data.trace || []).forEach((step) => {
-        const card = toolCard(step.tool, step.arguments);
+        const card = toolCard(traceBox, step.tool, step.arguments);
         card.finish(step.ok, step.ms, step.result);
-        closeTrace();
       });
+      if (data.usage) {
+        measuredUsage = data.usage;
+        refreshContext();
+      }
       if (reply) history.push({ role: "assistant", content: reply });
       refreshContext();
       return;
@@ -433,10 +444,17 @@ async function send(text) {
           reply += event.text;
           schedulePaint();
         } else if (event.type === "tool") {
-          pendingTool = toolCard(event.tool, event.arguments);
+          pendingTool = toolCard(traceBox, event.tool, event.arguments);
         } else if (event.type === "tool_end") {
           if (pendingTool) pendingTool.finish(event.ok, event.ms, event.result);
           pendingTool = null;
+        } else if (event.type === "usage") {
+          measuredUsage = {
+            prompt_tokens: event.prompt_tokens,
+            completion_tokens: event.completion_tokens,
+            total_tokens: event.total_tokens,
+          };
+          refreshContext();
         } else if (event.type === "error") {
           failed = true;
           answer.classList.remove("streaming");
@@ -453,7 +471,7 @@ async function send(text) {
       bubble("empty reply from the model", "error");
       failed = true;
     } else if (reply.trim()) {
-      renderText(answer, reply);
+      renderText(body, reply);
       history.push({ role: "assistant", content: reply });
       refreshContext();
     }
@@ -461,7 +479,7 @@ async function send(text) {
     answer.classList.remove("streaming");
     if (error.name === "AbortError") {
       if (reply.trim()) {
-        renderText(answer, reply + "\n\n(stopped)");
+        renderText(body, reply + "\n\n(stopped)");
         history.push({ role: "assistant", content: reply });
         refreshContext();
       } else {
@@ -477,7 +495,6 @@ async function send(text) {
     sendButton.disabled = false;
     stopButton.hidden = true;
     setStatus(failed ? "error" : "");
-    closeTrace();
     input.focus();
   }
 }
@@ -504,6 +521,7 @@ stopButton.addEventListener("click", () => {
 $("clear-chat").addEventListener("click", () => {
   if (controller) controller.abort();
   history.length = 0;
+  measuredUsage = null;
   refreshContext();
   location.reload();
 });
