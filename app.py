@@ -5,7 +5,7 @@ Flask front end, streaming answers over Server-Sent Events, web search through
 the Exa MCP server, read-only tools to inspect the host machine, and any
 OpenAI-compatible model behind it.
 
-    python3 app.py                # http://0.0.0.0:8080
+    python3 app.py                # http://127.0.0.1:8080
     PORT=8091 python3 app.py      # custom port
     python3 app.py --selftest     # check MCP + model reachability
 """
