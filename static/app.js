@@ -250,7 +250,38 @@ function renderMarkdown(text) {
     }
   };
 
-  for (const line of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length &&
+        /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1])) {
+      closeList();
+      const split = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      const head = split(line);
+      const aligns = split(lines[i + 1]).map((c) => {
+        const left = c.startsWith(":"), right = c.endsWith(":");
+        if (left && right) return "center";
+        if (right) return "right";
+        if (left) return "left";
+        return "";
+      });
+      i += 2;
+      const rows = [];
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
+        rows.push(split(lines[i]));
+        i += 1;
+      }
+      i -= 1;
+      const cell = (tag, value, idx) =>
+        "<" + tag + (aligns[idx] ? ' style="text-align:' + aligns[idx] + '"' : "") + ">" + value + "</" + tag + ">";
+      let table = '<div class="md-table-wrap"><table class="md-table"><thead><tr>' +
+        head.map((c, idx) => cell("th", c, idx)).join("") + "</tr></thead><tbody>";
+      for (const row of rows) {
+        table += "<tr>" + head.map((_, idx) => cell("td", row[idx] || "", idx)).join("") + "</tr>";
+      }
+      table += "</tbody></table></div>";
+      out.push(table);
+      continue;
+    }
     if (/^@@(CODEBLOCK|INLINE)\d+@@$/.test(line.trim())) {
       closeList();
       out.push(line);
@@ -302,7 +333,7 @@ function renderMarkdown(text) {
   closeList();
 
   let html = out.join("\n");
-  html = html.replace(/^(?!(?:<h\d|<ul|<ol|<li|<\/|<pre|<blockquote|<hr|@@CODEBLOCK|@@INLINE))(.*\S.*)$/gm,
+  html = html.replace(/^(?!(?:<h\d|<ul|<ol|<li|<\/|<pre|<blockquote|<hr|<div|<table|@@CODEBLOCK|@@INLINE))(.*\S.*)$/gm,
     '<p class="md-p">$1</p>');
 
   html = html.replace(/@@CODEBLOCK(\d+)@@/g, (_, i) => blocks[Number(i)]);

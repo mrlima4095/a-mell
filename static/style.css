@@ -570,3 +570,20 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(2px); }
   .ctx { padding: 4px; }
   .ctx-pop { right: 14px; left: 14px; width: auto; }
 }
+
+/* --- markdown tables ------------------------------------------------ */
+.md-table-wrap { overflow-x: auto; margin: 8px 0; max-width: 100%; }
+.md-table { border-collapse: collapse; font-size: 14px; min-width: 240px; }
+.md-table th, .md-table td {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.md-table thead th { background: var(--panel-2, #1c2530); font-weight: 600; }
+.md-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.025); }
+
+@media (max-width: 720px) {
+  .md-table { font-size: 12.5px; min-width: 0; }
+  .md-table th, .md-table td { padding: 5px 7px; }
+}
