@@ -71,6 +71,7 @@ const MELL_STRINGS = {
     "settings.save": "Save",
     "settings.saving": "saving\u2026",
     "settings.saved": "saved",
+    "settings.savedToast": "Settings saved",
     "settings.errorPrefix": "error: ",
     "settings.unknown": "unknown",
 
@@ -143,6 +144,7 @@ const MELL_STRINGS = {
     "settings.save": "Salvar",
     "settings.saving": "salvando\u2026",
     "settings.saved": "salvo",
+    "settings.savedToast": "Configura\u00e7\u00f5es salvas",
     "settings.errorPrefix": "erro: ",
     "settings.unknown": "desconhecido",
 

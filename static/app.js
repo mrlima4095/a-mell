@@ -614,6 +614,22 @@ async function loadSettings() {
   return config;
 }
 
+/* --- toast ----------------------------------------------------------- */
+let toastTimer = null;
+function showToast(message) {
+  const previous = document.querySelector(".toast");
+  if (previous) previous.remove();
+  clearTimeout(toastTimer);
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  toast.textContent = message;
+  document.body.appendChild(toast);
+  toastTimer = setTimeout(() => {
+    toast.classList.add("hiding");
+    toast.addEventListener("animationend", () => toast.remove(), { once: true });
+  }, 2500);
+}
+
 async function saveSettings() {
   const body = {};
   FIELDS.forEach((key) => {
@@ -633,8 +649,9 @@ async function saveSettings() {
   const data = await response.json().catch(() => ({}));
   if (data.ok) {
     await loadSettings();
-    settingsStatus.textContent = t("settings.saved");
-    setTimeout(() => (settingsStatus.textContent = ""), 2500);
+    settingsStatus.textContent = "";
+    settingsDialog.close();
+    showToast(t("settings.savedToast"));
   } else {
     settingsStatus.textContent = t("settings.errorPrefix") + (data.error || t("settings.unknown"));
   }
