@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import json
 import sys
+import uuid
 from pathlib import Path
+from threading import Lock
 
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
@@ -29,6 +31,24 @@ app = Flask(
     static_folder=str(Path(__file__).resolve().parent / "static"),
 )
 app.config["JSON_SORT_KEYS"] = False
+
+_CANCEL_LOCK = Lock()
+_CANCEL_FLAGS: dict[str, bool] = {}
+
+
+def _mark(run_id: str, value: bool) -> None:
+    with _CANCEL_LOCK:
+        _CANCEL_FLAGS[run_id] = value
+
+
+def _is_cancelled(run_id: str) -> bool:
+    with _CANCEL_LOCK:
+        return _CANCEL_FLAGS.get(run_id, False)
+
+
+def _drop(run_id: str) -> None:
+    with _CANCEL_LOCK:
+        _CANCEL_FLAGS.pop(run_id, None)
 
 
 # -------------------------------------------------------------------- pages
@@ -120,12 +140,19 @@ def stream():
         return jsonify({"error": "no messages provided"}), 400
 
     config = settings.load()
+    run_id = str(body.get("run_id") or uuid.uuid4())
+    _mark(run_id, False)
 
     @stream_with_context
     def generate():
         yield "retry: 1500\n\n"
-        for event in agent.run(config, history):
-            yield "data: %s\n\n" % json.dumps(event, ensure_ascii=False)
+        try:
+            for event in agent.run(config, history, lambda: _is_cancelled(run_id)):
+                yield "data: %s\n\n" % json.dumps(event, ensure_ascii=False)
+                if event.get("type") in ("cancelled", "done", "error"):
+                    break
+        finally:
+            _drop(run_id)
         yield "data: [DONE]\n\n"
 
     return Response(
@@ -137,6 +164,17 @@ def stream():
             "Connection": "keep-alive",
         },
     )
+
+
+@app.post("/api/cancel")
+def cancel():
+    """Ask the server to stop a running agent loop identified by run_id."""
+    body = request.get_json(silent=True) or {}
+    run_id = body.get("run_id")
+    if not run_id:
+        return jsonify({"error": "run_id required"}), 400
+    _mark(str(run_id), True)
+    return jsonify({"ok": True})
 
 
 @app.get("/api/tools")

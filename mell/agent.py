@@ -27,6 +27,10 @@ class ModelError(RuntimeError):
     """Raised when the model endpoint fails or returns something unusable."""
 
 
+class Cancelled(Exception):
+    """Raised when the client cancels the current run."""
+
+
 # ----------------------------------------------------------------- transport
 
 def _request(config: dict, messages: list[dict], tools: list[dict], stream: bool,
@@ -78,7 +82,7 @@ def _merge_tool_call(acc: dict, delta: dict) -> None:
         entry["function"]["arguments"] += function["arguments"]
 
 
-def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> Iterator[dict]:
+def stream_completion(config: dict, messages: list[dict], tools: list[dict], should_stop=None) -> Iterator[dict]:
     """Yield {'token': ...} fragments, then a final {'message': ..., 'usage': ...}."""
     try:
         response = _request(config, messages, tools, stream=True, include_usage=True)
@@ -95,6 +99,8 @@ def stream_completion(config: dict, messages: list[dict], tools: list[dict]) -> 
 
     try:
         for raw_line in response:
+            if should_stop is not None and should_stop():
+                raise Cancelled()
             line = raw_line.decode("utf-8", "replace").strip()
             if not line or line.startswith(":"):
                 continue
@@ -214,7 +220,7 @@ def execute_tool(config: dict, mcp: MCPClient | None, name: str, arguments: dict
 
 # --------------------------------------------------------------------- loop
 
-def run(config: dict, history: list[dict]) -> Iterator[dict]:
+def run(config: dict, history: list[dict], should_stop=None) -> Iterator[dict]:
     """Run the agent, yielding stream events until the final answer."""
     trace: list[dict] = []
     try:
@@ -229,11 +235,14 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
     last_usage = None
 
     for step in range(1, int(config.get("max_steps", 6)) + 1):
+        if should_stop is not None and should_stop():
+            yield {"type": "cancelled"}
+            return
         reply_parts.clear()
         try:
             if use_stream:
                 message = {}
-                for event in stream_completion(config, messages, tools):
+                for event in stream_completion(config, messages, tools, should_stop):
                     if "token" in event:
                         reply_parts.append(event["token"])
                         yield {"type": "token", "text": event["token"]}
@@ -247,6 +256,9 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
                 reply_parts.append(text)
                 if text:
                     yield {"type": "token", "text": text}
+        except Cancelled:
+            yield {"type": "cancelled"}
+            return
         except ModelError as exc:
             if use_stream and not reply_parts:
                 # The endpoint refused to stream; retry once without streaming.
@@ -289,6 +301,9 @@ def run(config: dict, history: list[dict]) -> Iterator[dict]:
         )
 
         for call in calls:
+            if should_stop is not None and should_stop():
+                yield {"type": "cancelled"}
+                return
             function = call.get("function") or {}
             name = function.get("name") or "unknown"
             raw_args = function.get("arguments") or "{}"

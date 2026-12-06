@@ -7,7 +7,6 @@ const welcome = $("welcome");
 const input = $("input");
 const composer = $("composer");
 const sendButton = $("send");
-const stopButton = $("stop");
 const statusDot = $("status-dot");
 const themeToggle = $("theme-toggle");
 const settingsDialog = $("settings-dialog");
@@ -15,6 +14,7 @@ const settingsStatus = $("settings-status");
 
 const history = [];
 let controller = null;
+let runId = null;
 let streamingEnabled = true;
 let contextWindow = 128000;
 let maxTokens = 3000;
@@ -169,6 +169,23 @@ function setStatus(state) {
   statusDot.className = "pulse" + (state ? " " + state : "");
 }
 
+/* The single composer button doubles as Stop while a run is in flight. */
+function setBusy(busy) {
+  sendButton.classList.toggle("busy", !!busy);
+  sendButton.setAttribute("aria-label", busy ? "Stop generating" : "Send");
+}
+
+function cancelRun() {
+  if (runId) {
+    fetch("/api/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_id: runId }),
+    }).catch(() => {});
+  }
+  if (controller) controller.abort();
+}
+
 function scrollDown() {
   log.scrollTop = log.scrollHeight;
 }
@@ -300,7 +317,11 @@ function renderText(node, text) {
 
 function autoGrow() {
   input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+  const needed = input.scrollHeight;
+  const max = 200;
+  input.style.height = Math.min(needed, max) + "px";
+  // Only show a scrollbar once the text really overflows the max height.
+  input.style.overflowY = needed > max ? "auto" : "hidden";
 }
 
 /* ------------------------------------------------------------------- tools */
@@ -355,8 +376,8 @@ async function send(text) {
   autoGrow();
 
   controller = new AbortController();
-  sendButton.disabled = true;
-  stopButton.hidden = false;
+  runId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
+  setBusy(true);
   setStatus("busy");
 
   // One assistant bubble: text on top, tool trace underneath.
@@ -386,7 +407,7 @@ async function send(text) {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: history }),
+      body: JSON.stringify({ messages: history, run_id: runId }),
       signal: controller.signal,
     });
 
@@ -455,6 +476,8 @@ async function send(text) {
             total_tokens: event.total_tokens,
           };
           refreshContext();
+        } else if (event.type === "cancelled") {
+          if (controller) controller.abort();
         } else if (event.type === "error") {
           failed = true;
           answer.classList.remove("streaming");
@@ -492,8 +515,8 @@ async function send(text) {
     }
   } finally {
     controller = null;
-    sendButton.disabled = false;
-    stopButton.hidden = true;
+    runId = null;
+    setBusy(false);
     setStatus(failed ? "error" : "");
     input.focus();
   }
@@ -503,6 +526,7 @@ async function send(text) {
 
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (controller) { cancelRun(); return; }
   send(input.value.trim());
 });
 
@@ -510,12 +534,9 @@ input.addEventListener("input", autoGrow);
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
+    if (controller) return;  // Enter is ignored while generating
     composer.requestSubmit();
   }
-});
-
-stopButton.addEventListener("click", () => {
-  if (controller) controller.abort();
 });
 
 $("clear-chat").addEventListener("click", () => {
