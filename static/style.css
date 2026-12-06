@@ -120,6 +120,11 @@ button.ghost:hover, button.icon:hover {
 }
 button.icon { padding: 0 10px; font-size: 14px; line-height: 1; }
 
+/* theme toggle: show the icon of the theme you would switch to */
+#theme-toggle svg { display: block; pointer-events: none; }
+html[data-theme="dark"] #theme-toggle .icon-moon { display: none; }
+html[data-theme="light"] #theme-toggle .icon-sun { display: none; }
+
 button.primary {
   background: var(--accent);
   color: #fff;

@@ -34,6 +34,9 @@ browser  ──HTTP/SSE──>  mell (Flask)  ──JSON-RPC──>  Exa MCP  (w
   (`http://127.0.0.1:11434/v1`). Configured from the UI or `config.json`.
 - **Secrets stay server-side** — `api_key` is never returned by `GET /api/config`.
 - **Configurable port** — `8080` by default, override with `MELL_PORT`/`PORT` or `config.json`.
+- **English and Portuguese UI** — the interface ships in `en` and `pt-BR`; pick one in
+  Settings or leave it on `auto` to follow the browser language. Model output and tool
+  results are never translated.
 - **Self-test** — `python3 app.py --selftest` checks MCP, device tools and the model endpoint.
 
 ## Requirements
@@ -101,8 +104,9 @@ Start from `config.example.json`:
 | `stream` | `true` | UI uses `/api/stream` when true, `/api/chat` otherwise |
 | `device_tools` | `true` | enable the read-only host tools |
 | `allowed_roots` | `["~"]` | directories the device tools may read |
-| `host` | `0.0.0.0` | bind address (`MELL_HOST` overrides) |
+| `host` | `127.0.0.1` | bind address (`MELL_HOST` overrides) |
 | `port` | `8080` | bind port (`PORT`/`MELL_PORT` overrides) |
+| `ui_language` | `auto` | interface language: `auto`, `en` or `pt-BR` |
 
 ### Examples
 

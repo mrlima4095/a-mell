@@ -16,10 +16,10 @@
     <span class="pulse" id="status-dot"></span>
     <h1>Mell</h1>
     <span class="badge" id="model-badge">{{ model }}</span>
-    {% if device_tools %}<span class="badge ghost">device&nbsp;·&nbsp;read-only</span>{% endif %}
+    {% if device_tools %}<span class="badge ghost" data-i18n="badge.device">device &middot; read-only</span>{% endif %}
   </div>
   <div class="actions">
-    <button class="ctx" id="ctx-button" type="button" title="Context usage" aria-haspopup="true" aria-expanded="false" aria-controls="ctx-pop">
+    <button class="ctx" id="ctx-button" type="button" data-i18n-title="button.context.title" title="Context usage" aria-haspopup="true" aria-expanded="false" aria-controls="ctx-pop">
       <svg class="ctx-ring" viewBox="0 0 36 36" width="24" height="24" aria-hidden="true">
         <circle class="ctx-track" cx="18" cy="18" r="15.5" stroke-width="3.4" fill="none"/>
         <circle class="ctx-value" id="ctx-ring-value" cx="18" cy="18" r="15.5" stroke-width="3.4" fill="none"
@@ -27,46 +27,49 @@
       </svg>
       <span class="ctx-label" id="ctx-label">0%</span>
     </button>
-    <button class="icon" id="theme-toggle" title="Toggle theme" type="button">◐</button>
-    <button class="icon" id="clear-chat" title="New conversation" type="button">＋</button>
-    <button class="ghost" id="open-settings" type="button">Settings</button>
+    <button class="icon" id="theme-toggle" type="button" data-i18n-title="button.theme.title" title="Toggle theme" aria-label="Toggle theme">
+      <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"/></g></svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20.7 14.5A8.5 8.5 0 0 1 9.5 3.3 8.5 8.5 0 1 0 20.7 14.5Z" fill="currentColor"/></svg>
+    </button>
+    <button class="icon" id="clear-chat" type="button" data-i18n-title="button.new.title" title="New conversation">+</button>
+    <button class="ghost" id="open-settings" type="button" data-i18n="button.settings">Settings</button>
   </div>
-  <div class="ctx-pop" id="ctx-pop" role="dialog" aria-label="Context usage" hidden>
+  <div class="ctx-pop" id="ctx-pop" role="dialog" data-i18n-aria="ctx.heading" aria-label="Context usage" hidden>
     <header>
-      <h3>Context window</h3>
-      <button class="icon" id="ctx-close" type="button" aria-label="Close">✕</button>
+      <h3 data-i18n="ctx.heading">Context window</h3>
+      <button class="icon" id="ctx-close" type="button" data-i18n-aria="ctx.close" aria-label="Close">&times;</button>
     </header>
     <dl class="ctx-stats">
-      <div><dt>Window</dt><dd id="ctx-window">—</dd></div>
-      <div><dt>Used</dt><dd id="ctx-used">—</dd></div>
-      <div><dt>Remaining</dt><dd id="ctx-remaining">—</dd></div>
+      <div><dt data-i18n="ctx.window">Window</dt><dd id="ctx-window">&mdash;</dd></div>
+      <div><dt data-i18n="ctx.used">Used</dt><dd id="ctx-used">&mdash;</dd></div>
+      <div><dt data-i18n="ctx.remaining">Remaining</dt><dd id="ctx-remaining">&mdash;</dd></div>
     </dl>
     <div class="ctx-bar"><span id="ctx-bar-fill"></span></div>
     <p class="ctx-hint" id="ctx-hint"></p>
     <div class="ctx-actions">
-      <button class="ghost" id="export-md" type="button">Export Markdown</button>
-      <button class="ghost" id="export-json" type="button">Export JSON</button>
+      <button class="ghost" id="export-md" type="button" data-i18n="ctx.exportMd">Export Markdown</button>
+      <button class="ghost" id="export-json" type="button" data-i18n="ctx.exportJson">Export JSON</button>
     </div>
   </div>
 </header>
 
 <main id="log" class="log" aria-live="polite">
   <section class="welcome" id="welcome">
-    <h2>What can I look up?</h2>
-    <p>I search the web through Exa and can read this machine — time, system info,
+    <h2 data-i18n="welcome.title">What can I look up?</h2>
+    <p data-i18n="welcome.body">I search the web through Exa and can read this machine &mdash; time, system info,
        directories and text files. Read-only: I never change anything.</p>
     <div class="suggestions">
-      <button type="button" data-prompt="What is the current date and time here?">Current date and time</button>
-      <button type="button" data-prompt="Describe this machine: OS, CPU, memory and disk.">System info</button>
-      <button type="button" data-prompt="List the files in my home directory.">List my files</button>
-      <button type="button" data-prompt="Search the web for the latest Python release and cite the source.">Latest Python release</button>
+      <button type="button" data-i18n="suggest.datetime" data-i18n-prompt="suggest.datetime.prompt" data-prompt="What is the current date and time here?">Current date and time</button>
+      <button type="button" data-i18n="suggest.system" data-i18n-prompt="suggest.system.prompt" data-prompt="Describe this machine: OS, CPU, memory and disk.">System info</button>
+      <button type="button" data-i18n="suggest.files" data-i18n-prompt="suggest.files.prompt" data-prompt="List the files in my home directory.">List my files</button>
+      <button type="button" data-i18n="suggest.python" data-i18n-prompt="suggest.python.prompt" data-prompt="Search the web for the latest Python release and cite the source.">Latest Python release</button>
     </div>
   </section>
 </main>
 
 <form class="composer" id="composer" autocomplete="off">
-  <textarea id="input" rows="1" placeholder="Ask anything…"></textarea>
-  <button id="send" type="submit" aria-label="Send">
+  <textarea id="input" rows="1" data-i18n-placeholder="composer.placeholder" placeholder="Ask anything&hellip;"></textarea>
+  <button id="send" type="submit" data-i18n-aria="composer.send" aria-label="Send">
     <svg class="icon-send" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z" fill="currentColor"/></svg>
     <svg class="icon-stop" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
   </button>
@@ -74,44 +77,53 @@
 
 <dialog id="settings-dialog">
   <form method="dialog" class="dialog-body" id="settings-form">
-    <h2>Settings</h2>
-    <p class="hint">Saved to <code>config.json</code> on the server. The API key never leaves the backend.</p>
+    <h2 data-i18n="settings.heading">Settings</h2>
+    <p class="hint" data-i18n="settings.hint">Saved to <code>config.json</code> on the server. The API key never leaves the backend.</p>
 
-    <label>Provider
+    <label><span data-i18n="settings.provider">Provider</span>
       <select id="f-provider">
-        <option value="openai">openai-compatible</option>
-        <option value="ollama">ollama</option>
+        <option value="openai" data-i18n="settings.providerOpenai">openai-compatible</option>
+        <option value="ollama" data-i18n="settings.providerOllama">ollama</option>
       </select>
     </label>
 
-    <label>Base URL<input id="f-base_url" placeholder="https://host/v1"></label>
-    <label>Model<input id="f-model" placeholder="model name"></label>
-    <label>API key<input id="f-api_key" type="password" placeholder=""></label>
-    <label>MCP URL<input id="f-mcp_url" placeholder="https://mcp.exa.ai/mcp"></label>
+    <label><span data-i18n="settings.baseUrl">Base URL</span><input id="f-base_url" placeholder="https://host/v1"></label>
+    <label><span data-i18n="settings.model">Model</span><input id="f-model" placeholder="model name"></label>
+    <label><span data-i18n="settings.apiKey">API key</span><input id="f-api_key" type="password" placeholder=""></label>
+    <label><span data-i18n="settings.mcpUrl">MCP URL</span><input id="f-mcp_url" placeholder="https://mcp.exa.ai/mcp"></label>
 
     <div class="grid">
-      <label>Max steps<input id="f-max_steps" type="number" min="1" max="20"></label>
-      <label>Max tokens<input id="f-max_tokens" type="number" min="256" step="256"></label>
+      <label><span data-i18n="settings.maxSteps">Max steps</span><input id="f-max_steps" type="number" min="1" max="20"></label>
+      <label><span data-i18n="settings.maxTokens">Max tokens</span><input id="f-max_tokens" type="number" min="256" step="256"></label>
     </div>
-    <label>Context window (tokens)<input id="f-context_window" type="number" min="1000" step="1000" placeholder="128000"></label>
+    <label><span data-i18n="settings.contextWindow">Context window (tokens)</span><input id="f-context_window" type="number" min="1000" step="1000" placeholder="128000"></label>
+
+    <label><span data-i18n="settings.language">Language</span>
+      <select id="f-ui_language">
+        <option value="auto" data-i18n="settings.langAuto">Automatic (browser)</option>
+        <option value="en">English</option>
+        <option value="pt-BR">Portugu&ecirc;s (Brasil)</option>
+      </select>
+    </label>
 
     <label class="switch">
       <input id="f-stream" type="checkbox">
-      <span>Stream answers token by token</span>
+      <span data-i18n="settings.stream">Stream answers token by token</span>
     </label>
     <label class="switch">
       <input id="f-device_tools" type="checkbox">
-      <span>Expose read-only device tools</span>
+      <span data-i18n="settings.deviceTools">Expose read-only device tools</span>
     </label>
 
     <menu>
-      <button class="ghost" value="cancel" type="button" id="close-settings">Close</button>
-      <button class="primary" value="save" type="button" id="save-settings">Save</button>
+      <button class="ghost" value="cancel" type="button" id="close-settings" data-i18n="settings.close">Close</button>
+      <button class="primary" value="save" type="button" id="save-settings" data-i18n="settings.save">Save</button>
       <span class="hint" id="settings-status"></span>
     </menu>
   </form>
 </dialog>
 
+<script src="{{ url_for('static', filename='i18n.js') }}"></script>
 <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

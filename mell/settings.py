@@ -33,6 +33,7 @@ DEFAULT_SETTINGS = {
     "allowed_roots": ["~"],
     "host": "127.0.0.1",
     "port": 8080,
+    "ui_language": "auto",
 }
 
 SECRET_KEYS = ("api_key",)

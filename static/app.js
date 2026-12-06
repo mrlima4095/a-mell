@@ -73,19 +73,19 @@ function refreshContext() {
   if (label) label.textContent = Math.round(pct) + "%";
 
   const fmt = (n) => n.toLocaleString("en-US");
-  $("ctx-window").textContent = fmt(windowSize) + " tokens";
-  $("ctx-used").textContent = fmt(used) + " tokens";
-  $("ctx-remaining").textContent = fmt(Math.max(0, windowSize - used)) + " tokens";
+  $("ctx-window").textContent = fmt(windowSize) + " " + t("ctx.tokens");
+  $("ctx-used").textContent = fmt(used) + " " + t("ctx.tokens");
+  $("ctx-remaining").textContent = fmt(Math.max(0, windowSize - used)) + " " + t("ctx.tokens");
   $("ctx-bar-fill").style.width = pct.toFixed(1) + "%";
   $("ctx-bar-fill").classList.toggle("warn", pct >= 75 && pct < 90);
   $("ctx-bar-fill").classList.toggle("danger", pct >= 90);
 
   const hint = $("ctx-hint");
-  if (!settingsReady) hint.textContent = "loading settings…";
-  else if (history.length === 0 && !measuredUsage) hint.textContent = "Start a conversation to see usage grow.";
-  else if (pct >= 90) hint.textContent = "Close to the limit — consider starting a new chat.";
-  else if (measuredUsage) hint.textContent = "Measured from the provider (prompt_tokens of the last request).";
-  else hint.textContent = "Estimated from message length (~4 chars per token).";
+  if (!settingsReady) hint.textContent = t("ctx.loading");
+  else if (history.length === 0 && !measuredUsage) hint.textContent = t("ctx.start");
+  else if (pct >= 90) hint.textContent = t("ctx.limit");
+  else if (measuredUsage) hint.textContent = t("ctx.measured");
+  else hint.textContent = t("ctx.estimated");
 }
 
 function toggleContext(force) {
@@ -172,7 +172,7 @@ function setStatus(state) {
 /* The single composer button doubles as Stop while a run is in flight. */
 function setBusy(busy) {
   sendButton.classList.toggle("busy", !!busy);
-  sendButton.setAttribute("aria-label", busy ? "Stop generating" : "Send");
+  sendButton.setAttribute("aria-label", busy ? t("composer.stop") : t("composer.send"));
 }
 
 function cancelRun() {
@@ -343,7 +343,7 @@ function toolCard(container, name, args) {
   argsLabel.textContent = JSON.stringify(args || {});
   const meta = document.createElement("span");
   meta.className = "meta";
-  meta.textContent = "running";
+  meta.textContent = t("tool.running");
 
   summary.append(spinner, label, argsLabel, meta);
   const pre = document.createElement("pre");
@@ -356,8 +356,8 @@ function toolCard(container, name, args) {
       details.classList.remove("running");
       spinner.remove();
       meta.className = "meta " + (ok ? "ok" : "fail");
-      meta.textContent = (ok ? "ok" : "failed") + " \u00b7 " + ms + " ms";
-      pre.textContent = result || "(empty)";
+      meta.textContent = (ok ? t("tool.ok") : t("tool.failed")) + " \u00b7 " + ms + " ms";
+      pre.textContent = result || t("tool.empty");
       scrollDown();
     },
   };
@@ -491,7 +491,7 @@ async function send(text) {
     if (paintTimer !== null) { clearTimeout(paintTimer); paintTimer = null; }
     if (!reply.trim() && !failed) {
       answer.remove();
-      bubble("empty reply from the model", "error");
+      bubble(t("error.empty"), "error");
       failed = true;
     } else if (reply.trim()) {
       renderText(body, reply);
@@ -502,7 +502,7 @@ async function send(text) {
     answer.classList.remove("streaming");
     if (error.name === "AbortError") {
       if (reply.trim()) {
-        renderText(body, reply + "\n\n(stopped)");
+        renderText(body, reply + "\n\n" + t("error.stopped"));
         history.push({ role: "assistant", content: reply });
         refreshContext();
       } else {
@@ -521,6 +521,11 @@ async function send(text) {
     input.focus();
   }
 }
+
+document.addEventListener("mell:lang", () => {
+  refreshContext();
+  if (controller) setBusy(true);
+});
 
 /* ------------------------------------------------------------------ wiring */
 
@@ -564,10 +569,12 @@ async function loadSettings() {
     const field = $("f-" + key);
     if (field) field.value = config[key] ?? "";
   });
-  $("f-api_key").placeholder = config.api_key_set ? "a key is stored" : "no key stored";
+  $("f-api_key").placeholder = config.api_key_set ? t("settings.apiKeyStored") : t("settings.apiKeyNone");
   $("f-stream").checked = !!config.stream;
   $("f-device_tools").checked = !!config.device_tools;
+  $("f-ui_language").value = config.ui_language || "auto";
 
+  applyLang(config.ui_language || savedLang());
   streamingEnabled = config.stream !== false;
   if (Number(config.context_window) > 0) contextWindow = Number(config.context_window);
   if (Number(config.max_tokens) > 0) maxTokens = Number(config.max_tokens);
@@ -584,8 +591,9 @@ async function saveSettings() {
   });
   body.stream = $("f-stream").checked;
   body.device_tools = $("f-device_tools").checked;
+  body.ui_language = $("f-ui_language").value;
 
-  settingsStatus.textContent = "saving...";
+  settingsStatus.textContent = t("settings.saving");
   const response = await fetch("/api/config", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -594,10 +602,10 @@ async function saveSettings() {
   const data = await response.json().catch(() => ({}));
   if (data.ok) {
     await loadSettings();
-    settingsStatus.textContent = "saved";
+    settingsStatus.textContent = t("settings.saved");
     setTimeout(() => (settingsStatus.textContent = ""), 2500);
   } else {
-    settingsStatus.textContent = "error: " + (data.error || "unknown");
+    settingsStatus.textContent = t("settings.errorPrefix") + (data.error || t("settings.unknown"));
   }
 }
 
@@ -610,5 +618,6 @@ $("save-settings").addEventListener("click", saveSettings);
 
 /* -------------------------------------------------------------------- boot */
 
+applyLang(savedLang());
 loadSettings().catch(() => {});
 input.focus();

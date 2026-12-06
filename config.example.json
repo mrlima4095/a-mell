@@ -15,5 +15,6 @@
   ],
   "host": "127.0.0.1",
   "port": 8080,
-  "context_window": 128000
+  "context_window": 128000,
+  "ui_language": "auto"
 }
