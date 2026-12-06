@@ -25,6 +25,7 @@ DEFAULT_SETTINGS = {
     ),
     "max_steps": 6,
     "max_tokens": 3000,
+    "context_window": 128000,
     "tool_choice": "auto",
     "llm_timeout": 180,
     "stream": True,

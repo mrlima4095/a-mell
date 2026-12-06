@@ -10,7 +10,10 @@
   "llm_timeout": 180,
   "stream": true,
   "device_tools": true,
-  "allowed_roots": ["~"],
+  "allowed_roots": [
+    "~"
+  ],
   "host": "0.0.0.0",
-  "port": 8080
+  "port": 8080,
+  "context_window": 128000
 }

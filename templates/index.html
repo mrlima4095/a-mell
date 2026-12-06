@@ -19,11 +19,34 @@
     {% if device_tools %}<span class="badge ghost">device&nbsp;·&nbsp;read-only</span>{% endif %}
   </div>
   <div class="actions">
-    <button class="icon" id="export-md" title="Export as Markdown" type="button">📄</button>
-    <button class="icon" id="export-json" title="Export as JSON" type="button">📋</button>
+    <button class="ctx" id="ctx-button" type="button" title="Context usage" aria-haspopup="true" aria-expanded="false" aria-controls="ctx-pop">
+      <svg class="ctx-ring" viewBox="0 0 36 36" width="24" height="24" aria-hidden="true">
+        <circle class="ctx-track" cx="18" cy="18" r="15.5" stroke-width="3.4" fill="none"/>
+        <circle class="ctx-value" id="ctx-ring-value" cx="18" cy="18" r="15.5" stroke-width="3.4" fill="none"
+                stroke-dasharray="97.39" stroke-dashoffset="97.39" stroke-linecap="round" transform="rotate(-90 18 18)"/>
+      </svg>
+      <span class="ctx-label" id="ctx-label">0%</span>
+    </button>
     <button class="icon" id="theme-toggle" title="Toggle theme" type="button">◐</button>
     <button class="icon" id="clear-chat" title="New conversation" type="button">＋</button>
     <button class="ghost" id="open-settings" type="button">Settings</button>
+  </div>
+  <div class="ctx-pop" id="ctx-pop" role="dialog" aria-label="Context usage" hidden>
+    <header>
+      <h3>Context window</h3>
+      <button class="icon" id="ctx-close" type="button" aria-label="Close">✕</button>
+    </header>
+    <dl class="ctx-stats">
+      <div><dt>Window</dt><dd id="ctx-window">—</dd></div>
+      <div><dt>Used</dt><dd id="ctx-used">—</dd></div>
+      <div><dt>Remaining</dt><dd id="ctx-remaining">—</dd></div>
+    </dl>
+    <div class="ctx-bar"><span id="ctx-bar-fill"></span></div>
+    <p class="ctx-hint" id="ctx-hint"></p>
+    <div class="ctx-actions">
+      <button class="ghost" id="export-md" type="button">Export Markdown</button>
+      <button class="ghost" id="export-json" type="button">Export JSON</button>
+    </div>
   </div>
 </header>
 
@@ -70,6 +93,7 @@
       <label>Max steps<input id="f-max_steps" type="number" min="1" max="20"></label>
       <label>Max tokens<input id="f-max_tokens" type="number" min="256" step="256"></label>
     </div>
+    <label>Context window (tokens)<input id="f-context_window" type="number" min="1000" step="1000" placeholder="128000"></label>
 
     <label class="switch">
       <input id="f-stream" type="checkbox">

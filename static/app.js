@@ -16,6 +16,9 @@ const settingsStatus = $("settings-status");
 const history = [];
 let controller = null;
 let streamingEnabled = true;
+let contextWindow = 128000;
+let maxTokens = 3000;
+let settingsReady = false;
 
 /* ------------------------------------------------------------------ theme */
 
@@ -28,6 +31,74 @@ applyTheme(localStorage.getItem(THEME_KEY) || "dark");
 themeToggle.addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark")
 );
+
+/* ---------------------------------------------------------------- context */
+
+const CTX_RING_LENGTH = 97.39;
+
+function estimateTokens(text) {
+  // Cheap heuristic: ~4 chars per token. Good enough for a UI gauge.
+  return Math.ceil((text || "").length / 4);
+}
+
+function conversationTokens() {
+  let total = 0;
+  for (const msg of history) total += estimateTokens(msg.content) + 4;
+  // System prompt and tool schemas occupy part of the window too.
+  return total + 250;
+}
+
+function refreshContext() {
+  const used = conversationTokens();
+  const windowSize = contextWindow > 0 ? contextWindow : 128000;
+  const pct = Math.min(100, (used / windowSize) * 100);
+
+  const ring = $("ctx-ring-value");
+  if (ring) {
+    const offset = CTX_RING_LENGTH * (1 - pct / 100);
+    ring.setAttribute("stroke-dashoffset", offset.toFixed(2));
+    ring.classList.toggle("warn", pct >= 75 && pct < 90);
+    ring.classList.toggle("danger", pct >= 90);
+  }
+  const label = $("ctx-label");
+  if (label) label.textContent = Math.round(pct) + "%";
+
+  const fmt = (n) => n.toLocaleString("en-US");
+  $("ctx-window").textContent = fmt(windowSize) + " tokens";
+  $("ctx-used").textContent = fmt(used) + " tokens";
+  $("ctx-remaining").textContent = fmt(Math.max(0, windowSize - used)) + " tokens";
+  $("ctx-bar-fill").style.width = pct.toFixed(1) + "%";
+  $("ctx-bar-fill").classList.toggle("warn", pct >= 75 && pct < 90);
+  $("ctx-bar-fill").classList.toggle("danger", pct >= 90);
+
+  const hint = $("ctx-hint");
+  if (!settingsReady) hint.textContent = "loading settings…";
+  else if (history.length === 0) hint.textContent = "Start a conversation to see usage grow.";
+  else if (pct >= 90) hint.textContent = "Close to the limit — consider starting a new chat.";
+  else hint.textContent = "Estimated from message length (~4 chars per token).";
+}
+
+function toggleContext(force) {
+  const pop = $("ctx-pop");
+  const button = $("ctx-button");
+  const shouldOpen = force !== undefined ? force : pop.hidden;
+  pop.hidden = !shouldOpen;
+  button.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+  if (shouldOpen) refreshContext();
+}
+
+document.addEventListener("click", (event) => {
+  const pop = $("ctx-pop");
+  if (pop.hidden) return;
+  if (event.target.closest("#ctx-pop") || event.target.closest("#ctx-button")) return;
+  toggleContext(false);
+});
+
+$("ctx-button").addEventListener("click", () => toggleContext());
+$("ctx-close").addEventListener("click", () => toggleContext(false));
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") toggleContext(false);
+});
 
 /* ------------------------------------------------------------------ export */
 
@@ -77,6 +148,9 @@ function download(content, filename, mime) {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
+
+$('export-md').addEventListener('click', exportMarkdown);
+$('export-json').addEventListener('click', exportJSON);
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -276,6 +350,7 @@ async function send(text) {
   hideWelcome();
   bubble(text, "user");
   history.push({ role: "user", content: text });
+  refreshContext();
   input.value = "";
   autoGrow();
 
@@ -323,6 +398,7 @@ async function send(text) {
         closeTrace();
       });
       if (reply) history.push({ role: "assistant", content: reply });
+      refreshContext();
       return;
     }
 
@@ -379,6 +455,7 @@ async function send(text) {
     } else if (reply.trim()) {
       renderText(answer, reply);
       history.push({ role: "assistant", content: reply });
+      refreshContext();
     }
   } catch (error) {
     answer.classList.remove("streaming");
@@ -386,6 +463,7 @@ async function send(text) {
       if (reply.trim()) {
         renderText(answer, reply + "\n\n(stopped)");
         history.push({ role: "assistant", content: reply });
+        refreshContext();
       } else {
         answer.remove();
       }
@@ -426,11 +504,10 @@ stopButton.addEventListener("click", () => {
 $("clear-chat").addEventListener("click", () => {
   if (controller) controller.abort();
   history.length = 0;
+  refreshContext();
   location.reload();
 });
 
-$("export-md").addEventListener("click", exportMarkdown);
-$("export-json").addEventListener("click", exportJSON);
 
 document.querySelectorAll(".suggestions button").forEach((button) =>
   button.addEventListener("click", () => send(button.dataset.prompt))
@@ -438,7 +515,7 @@ document.querySelectorAll(".suggestions button").forEach((button) =>
 
 /* ---------------------------------------------------------------- settings */
 
-const FIELDS = ["provider", "base_url", "model", "api_key", "mcp_url", "max_steps", "max_tokens"];
+const FIELDS = ["provider", "base_url", "model", "api_key", "mcp_url", "max_steps", "max_tokens", "context_window"];
 
 async function loadSettings() {
   const response = await fetch("/api/config");
@@ -453,6 +530,10 @@ async function loadSettings() {
   $("f-device_tools").checked = !!config.device_tools;
 
   streamingEnabled = config.stream !== false;
+  if (Number(config.context_window) > 0) contextWindow = Number(config.context_window);
+  if (Number(config.max_tokens) > 0) maxTokens = Number(config.max_tokens);
+  settingsReady = true;
+  refreshContext();
   return config;
 }
 
