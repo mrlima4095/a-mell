@@ -75,6 +75,14 @@ const MELL_STRINGS = {
     "settings.errorPrefix": "error: ",
     "settings.unknown": "unknown",
 
+    "msg.copy": "Copy",
+    "msg.edit": "Edit",
+    "msg.regen": "Regenerate",
+    "msg.copied": "Copied to clipboard",
+    "msg.copyFailed": "Could not copy",
+    "msg.editSave": "Save & resend",
+    "msg.editCancel": "Cancel",
+
     "error.empty": "empty reply from the model",
     "error.stopped": "(stopped)",
   },
@@ -147,6 +155,14 @@ const MELL_STRINGS = {
     "settings.savedToast": "Configura\u00e7\u00f5es salvas",
     "settings.errorPrefix": "erro: ",
     "settings.unknown": "desconhecido",
+
+    "msg.copy": "Copiar",
+    "msg.edit": "Editar",
+    "msg.regen": "Regenerar",
+    "msg.copied": "Copiado para a \u00e1rea de transfer\u00eancia",
+    "msg.copyFailed": "N\u00e3o foi poss\u00edvel copiar",
+    "msg.editSave": "Salvar e reenviar",
+    "msg.editCancel": "Cancelar",
 
     "error.empty": "resposta vazia do modelo",
     "error.stopped": "(interrompido)",

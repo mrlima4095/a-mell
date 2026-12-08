@@ -396,15 +396,176 @@ function toolCard(container, name, args) {
 
 /* ------------------------------------------------------------------ stream */
 
+/* ------------------------------------------------------- message actions */
+
+function findBubble(index) {
+  return Array.prototype.find.call(
+    log.querySelectorAll(".msg"),
+    (node) => Number(node.dataset.index) === index
+  );
+}
+
+/* Copy, edit and regenerate controls, appended to every finished message. */
+function actionBar(node, index, role) {
+  const bar = document.createElement("div");
+  bar.className = "msg-actions";
+
+  const make = (act, key) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "msg-action";
+    button.dataset.act = act;
+    button.dataset.index = String(index);
+    button.dataset.i18n = key;
+    button.textContent = t(key);
+    return button;
+  };
+
+  bar.append(make("copy", "msg.copy"));
+  bar.append(make(role === "user" ? "edit" : "regen", role === "user" ? "msg.edit" : "msg.regen"));
+
+  const body = node.querySelector(".answer-body");
+  if (body && body.parentNode === node) body.insertAdjacentElement("afterend", bar);
+  else node.appendChild(bar);
+  return bar;
+}
+
+async function copyMessage(index) {
+  const message = history[index];
+  if (!message) return;
+  try {
+    await navigator.clipboard.writeText(message.content);
+    showToast(t("msg.copied"));
+  } catch (_) {
+    // The clipboard API needs a secure context; fall back to a hidden textarea.
+    const area = document.createElement("textarea");
+    area.value = message.content;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+    area.remove();
+    showToast(ok ? t("msg.copied") : t("msg.copyFailed"));
+  }
+}
+
+/* Drop everything after `index` so the conversation can be replayed from it.
+   Bubbles are removed by DOM position, so older error notices stay put. */
+function removeAfter(index) {
+  history.length = index + 1;
+  const all = Array.from(log.querySelectorAll(".msg"));
+  const anchor = all.findIndex((node) => Number(node.dataset.index) === index);
+  const keep = anchor === -1 ? all.length : anchor + 1;
+  all.slice(keep).forEach((node) => node.remove());
+  measuredUsage = null;
+  refreshContext();
+}
+
+function startEdit(index) {
+  if (controller) return;
+  const node = findBubble(index);
+  const message = history[index];
+  if (!node || !message || message.role !== "user") return;
+  if (node.querySelector(".msg-edit")) return;
+
+  node.classList.add("editing");
+  node.textContent = "";
+
+  const area = document.createElement("textarea");
+  area.className = "msg-edit";
+  area.value = message.content;
+  area.rows = Math.min(8, Math.max(1, message.content.split("\n").length));
+  node.appendChild(area);
+
+  const bar = document.createElement("div");
+  bar.className = "msg-edit-actions";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "msg-action";
+  cancel.dataset.i18n = "msg.editCancel";
+  cancel.textContent = t("msg.editCancel");
+  const save = document.createElement("button");
+  save.type = "button";
+  save.className = "msg-action primary";
+  save.dataset.i18n = "msg.editSave";
+  save.textContent = t("msg.editSave");
+  bar.append(cancel, save);
+  node.appendChild(bar);
+
+  const restore = () => {
+    node.classList.remove("editing");
+    node.textContent = history[index].content;
+    actionBar(node, index, "user");
+  };
+
+  cancel.addEventListener("click", restore);
+  save.addEventListener("click", async () => {
+    const value = area.value.trim();
+    if (!value) return;
+    history[index].content = value;
+    node.classList.remove("editing");
+    node.textContent = value;
+    actionBar(node, index, "user");
+    removeAfter(index);
+    await runTurn();
+  });
+
+  area.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); restore(); }
+    else if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); save.click(); }
+  });
+
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
+}
+
+async function regenerate(index) {
+  if (controller) return;
+  let start = index - 1;
+  while (start >= 0 && history[start].role !== "user") start -= 1;
+  if (start < 0) return;
+  removeAfter(start);
+  await runTurn();
+}
+
+log.addEventListener("click", (event) => {
+  const button = event.target.closest(".msg-action");
+  if (!button || button.classList.contains("primary")) return;
+  const index = Number(button.dataset.index);
+  if (Number.isNaN(index)) return;
+  const act = button.dataset.act;
+  if (act === "copy") copyMessage(index);
+  else if (act === "edit") startEdit(index);
+  else if (act === "regen") regenerate(index);
+});
+
+/* ------------------------------------------------------------------ stream */
+
 async function send(text) {
   if (!text || controller) return;
 
   hideWelcome();
-  bubble(text, "user");
+  const index = history.length;
   history.push({ role: "user", content: text });
+  const node = bubble(text, "user");
+  node.dataset.index = String(index);
+  actionBar(node, index, "user");
   refreshContext();
   input.value = "";
   autoGrow();
+
+  await runTurn();
+}
+
+/* Runs one assistant turn on top of a history that already ends with a user
+   message. Used by the composer, by edit-and-resend and by regenerate. */
+async function runTurn() {
+  if (controller) return;
+  refreshContext();
 
   controller = new AbortController();
   runId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now());
@@ -423,7 +584,21 @@ async function send(text) {
 
   let reply = "";
   let failed = false;
+  let stopped = false;
   let paintTimer = null;
+
+  const finishAnswer = () => {
+    answer.classList.remove("streaming");
+    if (answer.dataset.index !== undefined) return;
+    if (!reply.trim()) return;
+    renderText(body, stopped ? reply + "\n\n" + t("error.stopped") : reply);
+    const index = history.length;
+    history.push({ role: "assistant", content: reply });
+    answer.dataset.index = String(index);
+    actionBar(answer, index, "assistant");
+    refreshContext();
+  };
+
   const paint = () => {
     paintTimer = null;
     renderText(body, reply);
@@ -460,8 +635,7 @@ async function send(text) {
         measuredUsage = data.usage;
         refreshContext();
       }
-      if (reply) history.push({ role: "assistant", content: reply });
-      refreshContext();
+      finishAnswer();
       return;
     }
 
@@ -488,7 +662,7 @@ async function send(text) {
         let event;
         try {
           event = JSON.parse(payload);
-        } catch {
+        } catch (_) {
           continue;
         }
 
@@ -524,18 +698,15 @@ async function send(text) {
       answer.remove();
       bubble(t("error.empty"), "error");
       failed = true;
-    } else if (reply.trim()) {
-      renderText(body, reply);
-      history.push({ role: "assistant", content: reply });
-      refreshContext();
+    } else {
+      finishAnswer();
     }
   } catch (error) {
     answer.classList.remove("streaming");
     if (error.name === "AbortError") {
       if (reply.trim()) {
-        renderText(body, reply + "\n\n" + t("error.stopped"));
-        history.push({ role: "assistant", content: reply });
-        refreshContext();
+        stopped = true;
+        finishAnswer();
       } else {
         answer.remove();
       }
