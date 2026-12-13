@@ -16,6 +16,8 @@ from pathlib import Path
 MAX_READ_BYTES = 64 * 1024
 MAX_ENTRIES = 200
 
+WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday",)
+
 
 def _roots(config: dict) -> list[Path]:
     roots = []
@@ -53,7 +55,7 @@ def current_datetime() -> str:
     lines = [
         "local: %s" % now.strftime("%Y-%m-%d %H:%M:%S %Z (UTC%z)"),
         "utc:   %s" % utc.strftime("%Y-%m-%d %H:%M:%S UTC"),
-        "weekday: %s" % now.strftime("%A"),
+        "weekday: %s" % WEEKDAYS[now.weekday()],
         "iso: %s" % now.isoformat(timespec="seconds"),
         "unix: %d" % int(now.timestamp()),
         "timezone: %s" % (now.tzname() or "unknown"),
