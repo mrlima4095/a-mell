@@ -75,6 +75,20 @@
   </button>
 </form>
 
+<dialog id="login-dialog">
+  <form class="dialog-body" id="login-form">
+    <h2 data-i18n="auth.title">Unlock Mell</h2>
+    <p class="hint" data-i18n="auth.body">This instance requires an access token configured in config.json.</p>
+    <label><span data-i18n="settings.accessToken">Access token</span>
+      <input id="login-token" type="password" autocomplete="current-password" data-i18n-placeholder="auth.placeholder" placeholder="access token">
+    </label>
+    <menu>
+      <button class="primary" type="submit" id="login-submit" data-i18n="auth.submit">Unlock</button>
+      <span class="hint" id="login-status"></span>
+    </menu>
+  </form>
+</dialog>
+
 <dialog id="settings-dialog">
   <form method="dialog" class="dialog-body" id="settings-form">
     <h2 data-i18n="settings.heading">Settings</h2>
@@ -90,6 +104,7 @@
     <label><span data-i18n="settings.baseUrl">Base URL</span><input id="f-base_url" placeholder="https://host/v1"></label>
     <label><span data-i18n="settings.model">Model</span><input id="f-model" placeholder="model name"></label>
     <label><span data-i18n="settings.apiKey">API key</span><input id="f-api_key" type="password" placeholder=""></label>
+    <label><span data-i18n="settings.accessToken">Access token</span><input id="f-auth_token" type="password" autocomplete="new-password" placeholder=""></label>
     <label><span data-i18n="settings.mcpUrl">MCP URL</span><input id="f-mcp_url" placeholder="https://mcp.exa.ai/mcp"></label>
 
     <div class="grid">

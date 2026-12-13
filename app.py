@@ -18,9 +18,18 @@ import uuid
 from pathlib import Path
 from threading import Lock
 
-from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+from flask import (
+    Flask,
+    Response,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    stream_with_context,
+)
 
 from mell import agent
+from mell import auth
 from mell import device_tools
 from mell import settings
 from mell.mcp_client import MCPClient
@@ -51,6 +60,64 @@ def _drop(run_id: str) -> None:
         _CANCEL_FLAGS.pop(run_id, None)
 
 
+@app.before_request
+def _guard():
+    """Enforce the bearer token, but never mask an unknown route as a 401.
+
+    Without the route lookup, a typo like /favicon.ico answered
+    {"error": "unauthorized"} instead of a proper 404 page, which hid real
+    mistakes behind the login wall.
+    """
+    if not _route_exists():
+        return None
+    blocked = auth.check(settings.load())
+    if blocked is not None:
+        return blocked
+
+
+def _route_exists() -> bool:
+    """True when some rule accepts this path and method."""
+    from werkzeug.exceptions import MethodNotAllowed, NotFound
+
+    adapter = app.url_map.bind(request.host)
+    try:
+        adapter.match(request.path, method=request.method)
+    except (NotFound, MethodNotAllowed):
+        return False
+    return True
+
+
+# --------------------------------------------------------------------- auth
+
+@app.get("/api/auth")
+def auth_state():
+    """Public probe: does this instance need a token, and is mine valid?"""
+    config = settings.load()
+    needed = auth.required(config)
+    valid = auth.matches(config, auth.bearer()) if needed else True
+    return jsonify({"required": needed, "authenticated": valid})
+
+
+@app.post("/api/auth")
+def auth_login():
+    """Exchange the token for a confirmation; the client keeps it locally."""
+    config = settings.load()
+    if not auth.required(config):
+        return jsonify({"ok": True, "required": False})
+
+    wait = auth.retry_after()
+    if wait:
+        return auth.throttled_response(wait)
+
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict) or not auth.matches(config, str(body.get("token") or "")):
+        auth.fail()
+        return auth.unauthorized_response("invalid token")
+
+    auth.reset()
+    return jsonify({"ok": True, "required": True})
+
+
 # -------------------------------------------------------------------- pages
 
 @app.get("/")
@@ -78,6 +145,7 @@ def health():
             "port": settings.resolve_port(config),
             "streaming": bool(config.get("stream", True)),
             "device_tools": bool(config.get("device_tools", True)),
+            "auth_required": auth.required(config),
         }
     )
 
@@ -201,18 +269,55 @@ def _history(body: dict) -> list[dict]:
 
 # ------------------------------------------------------------------- errors
 
-@app.errorhandler(404)
-def not_found(_error):
+ERROR_TITLES = {
+    400: "Bad request",
+    401: "Unauthorized",
+    403: "Forbidden",
+    404: "That address does not exist on this server.",
+    405: "Method not allowed",
+    413: "Payload too large",
+    429: "Too many requests",
+    500: "Internal error",
+}
+
+
+def _wants_json() -> bool:
+    """API callers get JSON, browsers get sent back to the chat."""
     if request.path.startswith("/api/"):
-        return jsonify({"error": "not found"}), 404
-    return render_template("index.html", model="-", provider="-", device_tools=False), 404
+        return True
+    accept = request.headers.get("Accept", "")
+    return "application/json" in accept and "text/html" not in accept
+
+
+def _error_response(status: int):
+    if status == 404 and not _wants_json():
+        return redirect("/")
+    title = ERROR_TITLES.get(status, "Error")
+    return jsonify({"error": title, "status": status}), status
+
+
+def _error_handler(status: int):
+    return lambda _error: _error_response(status)
+
+
+for _status in (400, 401, 403, 404, 405, 413, 429):
+    app.register_error_handler(_status, _error_handler(_status))
 
 
 @app.errorhandler(500)
-def server_error(error):
-    if request.path.startswith("/api/"):
-        return jsonify({"error": str(error)}), 500
-    return "internal error", 500
+def handle_500(error):
+    app.logger.exception("unhandled error: %s", error)
+    return _error_response(500)
+
+
+@app.errorhandler(Exception)
+def handle_unexpected(error):
+    from werkzeug.exceptions import HTTPException
+
+    if isinstance(error, HTTPException):
+        return _error_response(error.code or 500)
+    app.logger.exception("unhandled exception")
+    return _error_response(500)
 
 
 # --------------------------------------------------------------------- main

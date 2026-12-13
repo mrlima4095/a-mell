@@ -2,6 +2,7 @@
   "provider": "openai",
   "base_url": "https://api.openai.com/v1",
   "api_key": "sk-replace-me",
+  "auth_token": "",
   "model": "gpt-4o-mini",
   "mcp_url": "https://mcp.exa.ai/mcp",
   "max_steps": 6,

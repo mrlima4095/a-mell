@@ -12,6 +12,33 @@ const themeToggle = $("theme-toggle");
 const settingsDialog = $("settings-dialog");
 const settingsStatus = $("settings-status");
 
+/* -------------------------------------------------------------------- auth */
+
+const TOKEN_KEY = "mell-token";
+let authToken = localStorage.getItem(TOKEN_KEY) || "";
+
+function setToken(token) {
+  authToken = token || "";
+  try {
+    if (authToken) localStorage.setItem(TOKEN_KEY, authToken);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch (_) {}
+}
+
+/* Every API call goes through here so the bearer token is attached once and
+ * the 401 handling lives in a single place. */
+async function apiFetch(path, options = {}) {
+  const headers = Object.assign({}, options.headers);
+  if (authToken) headers.Authorization = "Bearer " + authToken;
+  const response = await fetch(path, Object.assign({}, options, { headers }));
+  if (response.status === 401) {
+    setToken("");
+    showLogin(t("auth.expired"));
+    throw new Error(t("auth.unauthorized"));
+  }
+  return response;
+}
+
 const history = [];
 let controller = null;
 let runId = null;
@@ -177,7 +204,7 @@ function setBusy(busy) {
 
 function cancelRun() {
   if (runId) {
-    fetch("/api/cancel", {
+    apiFetch("/api/cancel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ run_id: runId }),
@@ -610,7 +637,7 @@ async function runTurn() {
 
   try {
     const endpoint = streamingEnabled ? "/api/stream" : "/api/chat";
-    const response = await fetch(endpoint, {
+    const response = await apiFetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: history, run_id: runId }),
@@ -764,7 +791,7 @@ document.querySelectorAll(".suggestions button").forEach((button) =>
 const FIELDS = ["provider", "base_url", "model", "api_key", "mcp_url", "max_steps", "max_tokens", "context_window"];
 
 async function loadSettings() {
-  const response = await fetch("/api/config");
+  const response = await apiFetch("/api/config");
   const config = await response.json();
 
   FIELDS.forEach((key) => {
@@ -775,6 +802,12 @@ async function loadSettings() {
   $("f-stream").checked = !!config.stream;
   $("f-device_tools").checked = !!config.device_tools;
   $("f-ui_language").value = config.ui_language || "auto";
+  if ($("f-auth_token")) {
+    $("f-auth_token").value = "";
+    $("f-auth_token").placeholder = config.auth_token_set
+      ? t("settings.tokenStored")
+      : t("settings.tokenNone");
+  }
 
   applyLang(config.ui_language || savedLang());
   streamingEnabled = config.stream !== false;
@@ -810,9 +843,13 @@ async function saveSettings() {
   body.stream = $("f-stream").checked;
   body.device_tools = $("f-device_tools").checked;
   body.ui_language = $("f-ui_language").value;
+  // An empty field keeps the current token: the browser never receives it back.
+  if ($("f-auth_token") && $("f-auth_token").value !== "") {
+    body.auth_token = $("f-auth_token").value;
+  }
 
   settingsStatus.textContent = t("settings.saving");
-  const response = await fetch("/api/config", {
+  const response = await apiFetch("/api/config", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -838,5 +875,69 @@ $("save-settings").addEventListener("click", saveSettings);
 /* -------------------------------------------------------------------- boot */
 
 applyLang(savedLang());
-loadSettings().catch(() => {});
+
+/* Login gate: /api/auth is public and tells us whether a token is configured. */
+async function boot() {
+  try {
+    const state = await (await fetch("/api/auth")).json();
+    if (!state.required) return;                    // auth disabled: straight in
+    if (authToken) {
+      const check = await fetch("/api/auth", {
+        headers: { Authorization: "Bearer " + authToken },
+      });
+      if (check.ok) return;                         // stored token still valid
+      setToken("");
+    }
+    showLogin(t("auth.prompt"));
+  } catch (_) {
+    /* server unreachable: the first API call will surface the real error */
+  }
+}
+
+function showLogin(message) {
+  const dialog = $("login-dialog");
+  if (!dialog) return;
+  const status = $("login-status");
+  if (status) status.textContent = message || "";
+  if (!dialog.open) dialog.showModal();
+  const field = $("login-token");
+  if (field) { field.value = ""; field.focus(); }
+  document.body.classList.add("locked");
+}
+
+async function submitLogin(event) {
+  if (event) event.preventDefault();
+  const field = $("login-token");
+  const status = $("login-status");
+  const token = (field && field.value || "").trim();
+  if (!token) { if (status) status.textContent = t("auth.empty"); return; }
+
+  const response = await fetch("/api/auth", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ token }),
+  }).catch(() => null);
+
+  if (response && response.ok) {
+    setToken(token);
+    $("login-dialog").close();
+    document.body.classList.remove("locked");
+    await loadSettings().catch(() => {});
+    input.focus();
+    return;
+  }
+  if (status) {
+    const wait = response && response.status === 429
+      ? " " + (response.headers.get("Retry-After") || "") + "s"
+      : "";
+    status.textContent = t("auth.invalid") + wait;
+  }
+}
+
+const loginForm = $("login-form");
+if (loginForm) loginForm.addEventListener("submit", submitLogin);
+const loginButton = $("login-submit");
+if (loginButton) loginButton.addEventListener("click", submitLogin);
+
+boot().then(() => loadSettings().catch(() => {}));
 input.focus();

@@ -13,6 +13,7 @@ DEFAULT_SETTINGS = {
     "provider": "openai",
     "base_url": "https://api.openai.com/v1",
     "api_key": "",
+    "auth_token": "",
     "model": "gpt-4o-mini",
     "mcp_url": "https://mcp.exa.ai/mcp",
     "system_prompt": (
@@ -36,7 +37,7 @@ DEFAULT_SETTINGS = {
     "ui_language": "auto",
 }
 
-SECRET_KEYS = ("api_key",)
+SECRET_KEYS = ("api_key", "auth_token")
 
 
 def load() -> dict:

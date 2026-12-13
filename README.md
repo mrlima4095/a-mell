@@ -94,6 +94,7 @@ Start from `config.example.json`:
 | `provider` | `openai` | label only (`openai` or `ollama`), kept for the UI |
 | `base_url` | `https://api.openai.com/v1` | OpenAI-compatible base URL, **without** `/chat/completions` |
 | `api_key` | `""` | bearer token; empty means no `Authorization` header |
+| `auth_token` | `""` | shared secret for the web UI; empty disables authentication |
 | `model` | `gpt-4o-mini` | model name sent to the endpoint |
 | `mcp_url` | `https://mcp.exa.ai/mcp` | MCP server exposing the search tools |
 | `system_prompt` | research assistant | system message prepended to every conversation |
@@ -140,7 +141,9 @@ A router that exposes many models:
 | method | path | body | response |
 | --- | --- | --- | --- |
 | `GET` | `/` | – | the chat page |
-| `GET` | `/api/health` | – | `{"ok": true, "model": "...", "port": 8080, "streaming": true}` |
+| `GET` | `/api/health` | – | `{"ok": true, "model": "...", "port": 8080, "streaming": true, "auth_required": false}` |
+| `GET` | `/api/auth` | `Authorization` header | `{"required": true, "authenticated": false}` |
+| `POST` | `/api/auth` | `{"token": "..."}` | `{"ok": true}` or `401` |
 | `GET` | `/api/config` | – | current config, `api_key` always empty |
 | `POST` | `/api/config` | partial config | `{"ok": true}` |
 | `GET` | `/api/tools` | – | OpenAI-style tool definitions |
@@ -207,9 +210,41 @@ Plus whatever the MCP server exposes — with Exa, `web_search_exa` and `web_fet
 4. The loop stops after `max_steps` rounds. Tool errors are returned to the model as
    text so it can retry or work around them.
 
-## Security
+## Authentication
 
-Mell is meant for a trusted network or a machine only you reach.
+Mell can require a shared token on every request. Set `auth_token` in `config.json`:
+
+```json
+"auth_token": "a-long-random-string"
+```
+
+- **Empty (default)** — no authentication; every route is open. Only sane on
+  loopback or a network you fully trust.
+- **Set** — every route except `/`, `/index.html`, `/api/health`, `/api/auth`
+  and `/static/*` requires `Authorization: Bearer <token>` and answers `401`
+  otherwise.
+
+The page asks for the token once and keeps it in `localStorage`; the browser then
+attaches the header to every `fetch`. There is no cookie, so nothing is sent
+automatically from other origins. A wrong token is refused with `401`, the fifth
+miss within a minute switches the client to `429` with `Retry-After`, and a
+successful login clears the counter.
+
+From the command line:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/api/config
+```
+
+Changing `auth_token` through `POST /api/config` only accepts a non-empty value;
+the current token is never echoed back to the browser (`auth_token_set: true` is
+all the UI sees).
+
+**Honest limit:** over plain `http://` on a LAN, anyone who can sniff the traffic
+can read the header. The token stops a casual device on the network, not an
+attacker in the path. For real protection use TLS (a reverse proxy) or a VPN.
+
+
 
 - There is **no authentication**. Do not expose the port to the internet as-is —
   put it behind a reverse proxy with auth, or bind it to `127.0.0.1`.

@@ -688,3 +688,45 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(2px); }
   background: rgba(255,255,255,.14);
 }
 
+
+/* ------------------------------------------------------------ auth gate */
+
+body.locked .composer,
+body.locked .suggestions {
+  pointer-events: none;
+  opacity: .4;
+}
+
+#login-dialog .hint {
+  margin: 0 0 12px;
+}
+
+#login-dialog menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+#login-dialog #login-status {
+  flex: 1;
+  text-align: right;
+  color: var(--danger, #f85149);
+}
+
+#login-dialog button.primary {
+  min-width: 120px;
+}
+
+@media (max-width: 720px) {
+  #login-dialog menu {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #login-dialog button.primary {
+    width: 100%;
+  }
+  #login-dialog #login-status {
+    text-align: center;
+  }
+}
