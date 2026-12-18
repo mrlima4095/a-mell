@@ -96,8 +96,11 @@ function refreshContext() {
     ring.classList.toggle("warn", pct >= 75 && pct < 90);
     ring.classList.toggle("danger", pct >= 90);
   }
+  const pctLabel = Math.round(pct) + "%";
   const label = $("ctx-label");
-  if (label) label.textContent = Math.round(pct) + "%";
+  if (label) label.textContent = pctLabel;
+  const big = $("ctx-big");
+  if (big) big.textContent = pctLabel;
 
   const fmt = (n) => n.toLocaleString("en-US");
   $("ctx-window").textContent = fmt(windowSize) + " " + t("ctx.tokens");
@@ -193,7 +196,13 @@ $('export-json').addEventListener('click', exportJSON);
 /* ------------------------------------------------------------------ helpers */
 
 function setStatus(state) {
-  statusDot.className = "pulse" + (state ? " " + state : "");
+  const map = { "": ["ready", "ready"], busy: ["busy", "thinking"], error: ["error", "error"] };
+  const picked = map[state] || map[""];
+  const badge = $("status-badge");
+  if (badge) {
+    badge.className = "badge ghost " + picked[0];
+    badge.textContent = t("status." + picked[1]);
+  }
 }
 
 /* The single composer button doubles as Stop while a run is in flight. */
