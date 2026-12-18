@@ -62,6 +62,7 @@ def load() -> dict:
 
 def save(config: dict) -> None:
     """Persist the configuration with restrictive permissions."""
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     CONFIG_PATH.write_text(
         json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
