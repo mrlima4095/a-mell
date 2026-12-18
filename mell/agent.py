@@ -129,6 +129,13 @@ def stream_completion(config: dict, messages: list[dict], tools: list[dict], sho
 
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
+                reasoning = (
+                    delta.get("reasoning_content")
+                    or delta.get("reasoning")
+                    or delta.get("thinking")
+                )
+                if isinstance(reasoning, str) and reasoning:
+                    yield {"reasoning": reasoning}
                 if delta.get("content"):
                     content_parts.append(delta["content"])
                     yield {"token": delta["content"]}
@@ -243,11 +250,13 @@ def run(config: dict, history: list[dict], should_stop=None) -> Iterator[dict]:
             if use_stream:
                 message = {}
                 for event in stream_completion(config, messages, tools, should_stop):
-                    if "token" in event:
+                    if "reasoning" in event:
+                        yield {"type": "thinking", "text": event["reasoning"]}
+                    elif "token" in event:
                         reply_parts.append(event["token"])
                         yield {"type": "token", "text": event["token"]}
                     else:
-                        message = event["message"]
+                        message = event.get("message") or message
                         if event.get("usage"):
                             last_usage = event["usage"]
             else:

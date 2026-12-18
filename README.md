@@ -246,8 +246,11 @@ attacker in the path. For real protection use TLS (a reverse proxy) or a VPN.
 
 
 
-- There is **no authentication**. Do not expose the port to the internet as-is —
-  put it behind a reverse proxy with auth, or bind it to `127.0.0.1`.
+## Security
+
+- Without `auth_token`, every route is open. Bind to `127.0.0.1` or place Mell
+  behind a reverse proxy with authentication before exposing it beyond a trusted
+  machine.
 - The API key is stored in plain text in `config.json` (`chmod 600` is recommended)
   and is never sent to the browser.
 - Anyone who can reach `/api/chat` or `/api/stream` can spend your model quota and
