@@ -7,7 +7,16 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_PATH = Path(os.environ.get("MELL_CONFIG") or (BASE_DIR / "config.json"))
+def _default_config_path() -> Path:
+    # In a source checkout keep config next to app.py. Once installed into
+    # site-packages, put it under XDG so it is writable and out of the package.
+    in_repo = (BASE_DIR / "app.py").exists()
+    if in_repo:
+        return BASE_DIR / "config.json"
+    xdg = os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")
+    return Path(xdg) / "mell" / "config.json"
+
+CONFIG_PATH = Path(os.environ.get("MELL_CONFIG") or _default_config_path())
 
 DEFAULT_SETTINGS = {
     "provider": "openai",

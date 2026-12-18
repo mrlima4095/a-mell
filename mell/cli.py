@@ -305,6 +305,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default="", help="path to config.json")
     p.add_argument("--no-stream", action="store_true", help="disable streaming")
     p.add_argument("--show-config", action="store_true", help="print resolved config and exit")
+    p.add_argument("--serve", action="store_true", help="start the web server instead of the chat client")
     return p
 
 def main(argv: list[str] | None = None) -> int:
@@ -322,6 +323,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.show_config:
         safe = settings.public(config)
         print(json.dumps(safe, ensure_ascii=False, indent=2))
+        return 0
+
+    if args.serve:
+        from .server import serve
+        serve()
         return 0
 
     one_shot = " ".join(args.prompt).strip()

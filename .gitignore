@@ -1,9 +1,19 @@
 # Local secrets - never commit
 config.json
 *.log
+.env
+
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
-.env
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# OS
 .DS_Store

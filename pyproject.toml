@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mell-ai"
+dynamic = ["version"]
+description = "Self-hosted AI agent with a streaming chat UI and read-only host tools"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Felipe Lima" }]
+keywords = ["ai", "agent", "llm", "flask", "sse", "mcp", "chat"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+]
+dependencies = ["Flask>=3.0,<4"]
+
+[project.optional-dependencies]
+dev = ["build", "twine"]
+
+[project.scripts]
+mell = "mell.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/mrlima4095/a-mell"
+Source = "https://github.com/mrlima4095/a-mell"
+Issues = "https://github.com/mrlima4095/a-mell/issues"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["mell*"]
+
+[tool.setuptools.package-data]
+mell = ["templates/*.html", "static/*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "mell.__version__" }
